@@ -95,3 +95,26 @@ def charger_energie(magasins, debut, fin, db_path=None):
     )
     df["date"] = pd.to_datetime(df["date"])
     return df
+
+
+def charger_stocks(magasins, jour=None, db_path=None):
+    """Dernière photo des stocks disponible à la date `jour` (ou la plus récente)."""
+    where, params = filtre(magasins, "0000-01-01", jour or "9999-12-31", "s")
+    df = lire(
+        "SELECT s.date, s.magasin_id, m.nom AS magasin, s.produit_id, p.nom AS produit, p.categorie,"
+        " s.quantite, s.seuil_alerte"
+        " FROM stocks s JOIN magasins m ON m.id = s.magasin_id JOIN produits p ON p.id = s.produit_id"
+        + where + " AND s.date = (SELECT MAX(s.date) FROM stocks s" + where + ")",
+        params + params, db_path,
+    )
+    df["date"] = pd.to_datetime(df["date"])
+    return df
+
+
+def charger_imports(limite=50, db_path=None):
+    """Historique des derniers imports CSV (le plus récent en premier)."""
+    return lire(
+        "SELECT id, fichier, type, lignes_ok, lignes_rejetees, colonnes_supprimees, statut, message, date_import"
+        " FROM imports ORDER BY id DESC LIMIT ?",
+        [int(limite)], db_path,
+    )
