@@ -1,65 +1,94 @@
 from datetime import timedelta
 
+import streamlit as st
+
 from backend import db, kpis
+from backend.config import TTL_CACHE
+from frontend import theme, views
 
 
-def euros(x):
-    return f"{x:,.0f} EUR".replace(",", " ")
+@st.cache_data(ttl=TTL_CACHE)
+def charger_magasins():
+    return db.charger_magasins()
 
 
-def evolution(x):
-    return "" if x is None else f" ({x * 100:+.1f} %)"
+@st.cache_data(ttl=TTL_CACHE)
+def charger_ventes(magasins, debut, fin):
+    return db.charger_ventes(magasins, debut, fin)
 
 
-def afficher_synthese(ventes, energie, frequentation, precedent):
-    indicateurs = kpis.kpis_synthese(ventes, energie, frequentation, *precedent)
-    delta = indicateurs["delta"]
-    print("\nSynthèse (évolution par rapport à la période précédente)")
-    print(f"  Chiffre d'affaires  : {euros(indicateurs['ca'])}{evolution(delta['ca'])}")
-    print(f"  Marge brute         : {euros(indicateurs['marge'])}{evolution(delta['marge'])}")
-    print(f"  Panier moyen        : {indicateurs['panier_moyen']:.2f} EUR{evolution(delta['panier_moyen'])}")
-    print(f"  Electricite         : {indicateurs['kwh']:,.0f} kWh{evolution(delta['kwh'])}".replace(",", " "))
-    print(f"  CA par kWh          : {indicateurs['ca_par_kwh']:.2f} EUR{evolution(delta['ca_par_kwh'])}")
-    print(f"  Marge apres energie : {euros(indicateurs['marge_apres_energie'])}{evolution(delta['marge_apres_energie'])}")
+@st.cache_data(ttl=TTL_CACHE)
+def charger_frequentation(magasins, debut, fin):
+    return db.charger_frequentation(magasins, debut, fin)
+
+
+@st.cache_data(ttl=TTL_CACHE)
+def charger_energie(magasins, debut, fin):
+    return db.charger_energie(magasins, debut, fin)
+
+
+@st.cache_data(ttl=TTL_CACHE)
+def charger_stocks(magasins, jour):
+    return db.charger_stocks(magasins, jour)
+
+
+def onglet_synthese(debut, fin):
+    """Indicateurs clés, évolution du CA et comparaison des magasins."""
+    ventes = charger_ventes(None, debut, fin)
+    energie = charger_energie(None, debut, fin)
+    debut_prec, fin_prec = kpis.periode_precedente(debut, fin)
+    indicateurs = kpis.kpis_synthese(
+        ventes, energie, charger_frequentation(None, debut, fin),
+        charger_ventes(None, debut_prec, fin_prec), charger_energie(None, debut_prec, fin_prec),
+        charger_frequentation(None, debut_prec, fin_prec),
+    )
+    views.vue_synthese(indicateurs, kpis.ca_par_jour(ventes), kpis.tendance_ca(ventes),
+                       kpis.rentabilite_par_magasin(ventes, energie, charger_magasins()))
+
+
+def onglet_ventes(debut, fin):
+    ventes = charger_ventes(None, debut, fin)
+    views.vue_ventes(kpis.ca_par_jour(ventes), kpis.ca_par_heure(ventes), kpis.matrice_jour_heure(ventes),
+                     kpis.top_produits(ventes), kpis.ca_par_categorie(ventes))
+
+
+def onglet_stocks(debut, fin):
+    stocks = charger_stocks(None, fin)
+    ventes = charger_ventes(None, debut, fin)
+    views.vue_stocks(kpis.alertes_stock(stocks, ventes), kpis.stock_par_categorie(stocks))
+
+
+def onglet_energie(debut, fin):
+    energie = charger_energie(None, debut, fin)
+    ca_energie = kpis.ca_vs_energie(charger_ventes(None, debut, fin), energie)
+    views.vue_energie(kpis.energie_par_heure(energie), kpis.energie_par_jour(energie),
+                      ca_energie, kpis.correlation_ca_energie(ca_energie))
 
 
 def main():
-    """Affiche dans la console tous les indicateurs des 30 derniers jours : synthèse, ventes, stocks et énergie."""
+    """Tableau de bord des 30 derniers jours pour tous les magasins, avec un onglet par thème."""
+    st.set_page_config(page_title="Market+ - Pilotage multi-sites", layout="wide")
+    views.appliquer_style()
     if not db.base_prete():
-        print("La base est vide : lancez d'abord l'import PHP.")
+        st.error("La base de données est vide. Lancez d'abord l'import PHP :")
+        st.code("C:\\xampp\\php\\php.exe ingestion/generer_csv_exemple.php\nC:\\xampp\\php\\php.exe ingestion/import_csv.php")
         return
+    theme.enregistrer_magasins(charger_magasins()["nom"])
+
     premier, dernier = db.periode_disponible()
     debut = max(premier, dernier - timedelta(days=29))
-    debut_prec, fin_prec = kpis.periode_precedente(debut, dernier)
-    print(f"Période du {debut} au {dernier}, tous les magasins")
+    st.title("Market+ - Pilotage multi-sites")
+    st.caption(f"Tous les magasins, du {debut:%d/%m/%Y} au {dernier:%d/%m/%Y}")
 
-    ventes = db.charger_ventes(None, debut, dernier)
-    energie = db.charger_energie(None, debut, dernier)
-    precedent = (db.charger_ventes(None, debut_prec, fin_prec), db.charger_energie(None, debut_prec, fin_prec),
-                 db.charger_frequentation(None, debut_prec, fin_prec))
-    afficher_synthese(ventes, energie, db.charger_frequentation(None, debut, dernier), precedent)
-
-    tendance = kpis.tendance_ca(ventes)
-    print(f"\nTendance du CA : {tendance['pente']:+.0f} EUR par jour")
-
-    print("\nRentabilité par magasin")
-    rentabilite = kpis.rentabilite_par_magasin(ventes, energie, db.charger_magasins())
-    print(rentabilite.round(2).to_string(index=False))
-
-    print("\nTop 5 des produits")
-    print(kpis.top_produits(ventes, 5)[["produit", "quantite", "ca"]].round(0).to_string(index=False))
-
-    print("\nCA par catégorie")
-    print(kpis.ca_par_categorie(ventes).round(2).to_string(index=False))
-
-    alertes = kpis.alertes_stock(db.charger_stocks(None, dernier), ventes)
-    print(f"\nAlertes de stock au {dernier} : {len(alertes)} produits")
-    print(alertes["niveau"].value_counts().to_string())
-
-    correlation = kpis.correlation_ca_energie(kpis.ca_vs_energie(ventes, energie))
-    if correlation is not None:
-        print(f"\nCorrélation entre CA et consommation : {correlation:.2f}")
+    synthese, ventes, stocks, energie = st.tabs(["Synthèse", "Ventes", "Stocks", "Énergie"])
+    with synthese:
+        onglet_synthese(debut, dernier)
+    with ventes:
+        onglet_ventes(debut, dernier)
+    with stocks:
+        onglet_stocks(debut, dernier)
+    with energie:
+        onglet_energie(debut, dernier)
 
 
-if __name__ == "__main__":
-    main()
+main()

@@ -21,6 +21,23 @@ NIVEAUX_STOCK = {"rupture": "Rupture", "critique": "Critique", "faible": "Faible
 
 ordre_magasins = []
 
+CSS = """
+<style>
+div[data-testid="stMetric"] {
+    background: #ffffff; border: 1px solid #e3e7ee; border-radius: 12px;
+    padding: 0.9rem 1rem; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+div[data-testid="stMetricLabel"] p { color: #666666; font-weight: 600; }
+.entete-titre { font-size: 1.6rem; font-weight: 700; margin: 0; }
+.entete-sous-titre { color: #666666; margin: 0 0 0.6rem 0; }
+.badge { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px;
+         background: #e6f0fc; color: #1b64be; font-weight: 600; margin-right: 0.4rem; }
+.point-cle { background: #eef5fe; border-left: 4px solid #1b64be; padding: 0.6rem 0.9rem;
+             border-radius: 6px; margin: 0.3rem 0; }
+</style>
+"""
+
+
 def enregistrer_magasins(noms):
     """Mémorise l'ordre des magasins pour que chacun garde toujours la même couleur."""
     for nom in noms:
