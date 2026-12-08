@@ -35,3 +35,10 @@ CREATE TABLE IF NOT EXISTS energie (
   kwh REAL NOT NULL, cout_eur REAL NOT NULL,
   PRIMARY KEY (date, heure, magasin_id)
 );
+
+CREATE TABLE IF NOT EXISTS imports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, fichier TEXT NOT NULL, type TEXT NOT NULL,
+  lignes_ok INTEGER NOT NULL, lignes_rejetees INTEGER NOT NULL,
+  colonnes_supprimees TEXT NOT NULL DEFAULT '', statut TEXT NOT NULL,
+  message TEXT NOT NULL DEFAULT '', date_import TEXT NOT NULL
+);

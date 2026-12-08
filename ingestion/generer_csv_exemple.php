@@ -92,10 +92,11 @@ function genererVentes(array $magasin, DateTime $jour, int $numeroJour, int $nbJ
         $nbTickets = (int) round(14 * $surface / 850 * affluence($heure) * $samedi * $tendance * (0.75 + 0.5 * hasard()));
         for ($t = 1; $t <= $nbTickets; $t++) {
             $ticket = sprintf('T%d-%s-%02d-%03d', $idMagasin, $jour->format('Ymd'), $heure, $t);
+            $carte = hasard() < 0.4 ? 'FID-' . strtoupper(dechex(mt_rand(0x100000, 0xFFFFFF))) : '';
             for ($article = 0; $article < mt_rand(1, 4); $article++) {
                 [$idProduit, , , , $prix] = PRODUITS[mt_rand(0, count(PRODUITS) - 1)];
                 $quantite = mt_rand(1, 3);
-                $lignes[] = [$ticket, $jour->format('Y-m-d'), $heure, $idMagasin, $idProduit, $quantite, $prix];
+                $lignes[] = [$ticket, $jour->format('Y-m-d'), $heure, $idMagasin, $idProduit, $quantite, $prix, $carte];
                 $vendus[$idProduit] = ($vendus[$idProduit] ?? 0) + $quantite;
             }
         }
@@ -179,10 +180,15 @@ function main(): int
                 $photo[] = [$date, $idMagasin, $idProduit, $stock, SEUIL_ALERTE];
             }
         }
+        if ($numero % 15 === 7) {
+            $ventes[] = ['T-ERR-' . $numero, $date, 10, 1, 999, 1, 2.5, ''];
+            $ventes[] = ['T-ERR-' . $numero, $date, 10, 1, 3, -2, 3.49, ''];
+            $energie[] = ['2026-02-30', 3, 2, 12.5, 2.1];
+        }
         ecrireCsv("$dossier/ventes_$date.csv",
-            ['ticket_id', 'date', 'heure', 'magasin_id', 'produit_id', 'quantite', 'prix_unitaire'], $ventes);
+            ['ticket_id', 'date', 'heure', 'magasin_id', 'produit_id', 'quantite', 'prix_unitaire', 'carte_fidelite'], $ventes);
         ecrireCsv("$dossier/stocks_$date.csv", ['date', 'magasin_id', 'produit_id', 'quantite', 'seuil_alerte'], $photo);
-        ecrireCsv("$dossier/energie_$date.csv", ['date', 'heure', 'magasin_id', 'kwh', 'cout_eur'], $energie);
+        ecrireCsv("$dossier/energie_$date.csv", ['date', 'heure', 'id_magasin', 'conso_kwh', 'cout'], $energie, ';');
     }
 
     printf("%d jours générés jusqu'au %s dans %s\n", $nbJours, $fin->format('Y-m-d'), $dossier);

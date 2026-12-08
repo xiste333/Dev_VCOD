@@ -30,7 +30,7 @@ final class Database
     public static function compter(PDO $pdo): array
     {
         $comptes = [];
-        foreach (['magasins', 'produits', 'ventes', 'frequentation', 'stocks', 'energie'] as $table) {
+        foreach (['magasins', 'produits', 'ventes', 'frequentation', 'stocks', 'energie', 'imports'] as $table) {
             $comptes[$table] = (int) $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn();
         }
         return $comptes;
