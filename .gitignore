@@ -1,0 +1,12 @@
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/csv/
+data/logs/
+data/uploads/
+data/graphiques/
+
+__pycache__/
+*.pyc
+.venv/
+.streamlit/secrets.toml
